@@ -5,7 +5,7 @@
 export const EMAIL_BRANDING = {
   monogram: 'CP',
   wordmark: 'COMPUTER PLANET',
-  tagline: 'MAINZ · SEIT 2010',
+  tagline: 'MAINZ · SEIT 2007',
   signature: 'Computer Planet Mainz',
   legalName: 'Computer Planet Mainz e.K.',
   street: 'Boppstraße 28',

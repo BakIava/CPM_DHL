@@ -124,20 +124,7 @@ function renderHtml(data: TemplateData): string {
 <tr><td align="center" style="padding:30px 12px;">
 <table role="presentation" class="wrap" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px;background:${COLOR.surface};border:1px solid ${COLOR.border};border-radius:8px;">
 
-  <!-- HEADER -->
-  <tr><td class="px" style="padding:26px 46px;border-bottom:1px solid ${COLOR.hairline};">
-    <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-      <td style="width:36px;height:36px;background:${COLOR.ink};border-radius:6px;text-align:center;vertical-align:middle;font-family:${FONT.mono};font-weight:700;font-size:14px;color:${COLOR.surface};">${escapeHtml(EMAIL_BRANDING.monogram)}</td>
-      <td style="padding-left:14px;font-family:${FONT.mono};border-left:1px solid ${COLOR.border};">
-        <div style="font-size:12px;font-weight:700;letter-spacing:2px;color:${COLOR.ink};line-height:1;">${nonBreaking(escapeHtml(EMAIL_BRANDING.wordmark))}</div>
-        <div style="font-size:9px;font-weight:600;letter-spacing:2px;color:${COLOR.subtle};line-height:1;padding-top:5px;">${nonBreaking(escapeHtml(EMAIL_BRANDING.tagline))}</div>
-      </td>
-    </tr></table>
-  </td></tr>
-
-  <!-- Titel -->
-  <tr><td class="px" style="padding:38px 46px 0 46px;font-family:${FONT.mono};font-size:11px;font-weight:700;letter-spacing:3px;color:${COLOR.accent};text-transform:uppercase;">Reparaturauftrag · Eingangsbestätigung</td></tr>
-  <tr><td class="px" style="padding:12px 46px 0 46px;font-family:${FONT.sans};font-size:27px;font-weight:800;letter-spacing:-.5px;line-height:1.15;color:${COLOR.ink};">Vielen Dank — wir haben alles.</td></tr>
+  <tr><td class="px" style="padding:38px 46px 0 46px;font-family:${FONT.sans};font-size:27px;font-weight:800;letter-spacing:-.5px;line-height:1.15;color:${COLOR.ink};">Vielen Dank — wir haben alles.</td></tr>
 
   <tr><td class="px" style="padding:16px 46px 0 46px;font-family:${FONT.sans};font-size:15.5px;line-height:1.62;color:${COLOR.text};">
     Guten Tag ${escapeHtml(data.customerName)},<br /><br />
