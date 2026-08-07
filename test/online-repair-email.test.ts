@@ -7,13 +7,11 @@ import {
   type ResendEmailPayload,
 } from '../src/adapters/resend/email.js';
 import type {OnlineRepairRequest} from '../src/models/online-repair-request.js';
-import {
-  CONTACT_ADDRESS,
-  FROM_ADDRESS,
-  OnlineRepairEmailService,
-} from '../src/modules/online-repair/email-service.js';
+import {OnlineRepairEmailService} from '../src/modules/online-repair/email-service.js';
 
 const PDF_LABEL = Buffer.from('%PDF-1.4\nTestlabel');
+const FROM_ADDRESS = 'Computer Planet Mainz e.K. <noreply@computer-planet-mainz.de>';
+const CONTACT_ADDRESS = 'info@computer-planet-mainz.de';
 
 class EmailRepositoryStub {
   public constructor(public readonly request: OnlineRepairRequest) {}
@@ -145,7 +143,13 @@ function fixture(labelStatus: 'created' | 'manual_required') {
       Readable.from([PDF_LABEL]) as unknown as GridFSBucketReadStream,
   };
   const resend = new ResendSenderStub();
-  const service = new OnlineRepairEmailService(requests, labels, resend);
+  const service = new OnlineRepairEmailService(
+    requests,
+    labels,
+    resend,
+    FROM_ADDRESS,
+    CONTACT_ADDRESS,
+  );
   return {service, requests, resend};
 }
 

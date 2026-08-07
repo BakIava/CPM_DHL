@@ -35,7 +35,13 @@ async function start(): Promise<void> {
   const dhlReturns = new DhlParcelDeReturnsAdapter(dhlConfig, labels);
   const workflow = new OnlineRepairSubmissionWorkflow(requests, photos, dhlReturns);
   const resend = new ResendEmailAdapter(resendConfig);
-  const notifications = new OnlineRepairEmailService(requests, labels, resend);
+  const notifications = new OnlineRepairEmailService(
+    requests,
+    labels,
+    resend,
+    resendConfig.fromAddress,
+    resendConfig.contactAddress,
+  );
   const onlineRepairService = new OnlineRepairService(
     workflow,
     requests,

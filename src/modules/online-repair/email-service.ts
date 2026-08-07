@@ -6,11 +6,6 @@ import type {
 import type {OnlineRepairRequest} from '../../models/online-repair-request.js';
 import {renderCustomerLabelEmail} from './email-templates/index.js';
 
-// const FROM_ADDRESS = 'noreply@computer-planet-mainz.de';
-export const FROM_ADDRESS = 'Computer Planet Mainz e.K. <noreply@send.biteria.de>';
-// const CONTACT_ADDRESS = 'info@computer-planet-mainz.de';
-export const CONTACT_ADDRESS = 'halit-saygili@hotmail.de';
-
 interface OnlineRepairEmailRepository {
   findByOrderNumber(onlineOrderNumber: string): Promise<OnlineRepairRequest | null>;
   claimCustomerEmail(id: ObjectId): Promise<OnlineRepairRequest | null>;
@@ -36,6 +31,8 @@ export class OnlineRepairEmailService {
     private readonly requests: OnlineRepairEmailRepository,
     private readonly labels: OnlineRepairLabelReader,
     private readonly resend: ResendEmailSender,
+    private readonly fromAddress: string,
+    private readonly contactAddress: string,
   ) {}
 
   public async notify(onlineOrderNumber: string): Promise<void> {
@@ -90,7 +87,7 @@ export class OnlineRepairEmailService {
 
     try {
       const result = await this.resend.send(
-        internalPayload(claimed),
+        internalPayload(claimed, this.fromAddress, this.contactAddress),
         emailIdempotencyKey(claimed, 'internal'),
       );
       await this.requests.completeInternalEmail(claimed._id, result.id);
@@ -116,9 +113,9 @@ export class OnlineRepairEmailService {
           : {status: 'manual_required'},
     });
     const common = {
-      from: FROM_ADDRESS,
+      from: this.fromAddress,
       to: [repairRequest.contact.email],
-      reply_to: CONTACT_ADDRESS,
+      reply_to: this.contactAddress,
       subject: email.subject,
       text: email.text,
       html: email.html,
@@ -139,11 +136,15 @@ export class OnlineRepairEmailService {
   }
 }
 
-function internalPayload(repairRequest: OnlineRepairRequest): ResendEmailPayload {
+function internalPayload(
+  repairRequest: OnlineRepairRequest,
+  fromAddress: string,
+  contactAddress: string,
+): ResendEmailPayload {
   const common = {
-    from: FROM_ADDRESS,
-    to: [CONTACT_ADDRESS],
-    reply_to: CONTACT_ADDRESS,
+    from: fromAddress,
+    to: [contactAddress],
+    reply_to: contactAddress,
   };
   const customer = `${repairRequest.contact.firstName} ${repairRequest.contact.lastName}`;
 
