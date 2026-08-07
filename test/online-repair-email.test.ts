@@ -10,6 +10,8 @@ import type {OnlineRepairRequest} from '../src/models/online-repair-request.js';
 import {OnlineRepairEmailService} from '../src/modules/online-repair/email-service.js';
 
 const PDF_LABEL = Buffer.from('%PDF-1.4\nTestlabel');
+const FROM_ADDRESS = 'Computer Planet Mainz e.K. <noreply@computer-planet-mainz.de>';
+const CONTACT_ADDRESS = 'info@computer-planet-mainz.de';
 
 class EmailRepositoryStub {
   public constructor(public readonly request: OnlineRepairRequest) {}
@@ -141,7 +143,13 @@ function fixture(labelStatus: 'created' | 'manual_required') {
       Readable.from([PDF_LABEL]) as unknown as GridFSBucketReadStream,
   };
   const resend = new ResendSenderStub();
-  const service = new OnlineRepairEmailService(requests, labels, resend);
+  const service = new OnlineRepairEmailService(
+    requests,
+    labels,
+    resend,
+    FROM_ADDRESS,
+    CONTACT_ADDRESS,
+  );
   return {service, requests, resend};
 }
 
@@ -154,11 +162,15 @@ describe('Online-Reparatur-E-Mails', () => {
 
     assert.equal(resend.sent.length, 2);
     const customer = resend.sent.find(({payload}) => payload.to.includes('erika@example.de'))!;
-    assert.equal(customer.payload.from, 'noreply@computer-planet-mainz.de');
+    assert.equal(customer.payload.from, FROM_ADDRESS);
     assert.deepEqual(customer.payload.to, ['erika@example.de']);
-    assert.equal(customer.payload.reply_to, 'info@computer-planet-mainz.de');
+    assert.equal(customer.payload.reply_to, CONTACT_ADDRESS);
     assert.match(customer.payload.subject, /ON-26080001/);
     assert.match(customer.payload.text, /123456789012/);
+    assert.match(customer.payload.html!, /Vielen Dank — wir haben alles\./);
+    assert.match(customer.payload.html!, /Guten Tag Erika Mustermann,/);
+    assert.match(customer.payload.html!, /123&nbsp;456&nbsp;789&nbsp;012/);
+    assert.match(customer.payload.html!, /Notebook · Lenovo/);
     assert.deepEqual(customer.payload.attachments, [
       {
         filename: 'ON-26080001.pdf',
@@ -170,11 +182,9 @@ describe('Online-Reparatur-E-Mails', () => {
       'online-repair/ON-26080001/customer/created',
     );
 
-    const internal = resend.sent.find(({payload}) =>
-      payload.to.includes('info@computer-planet-mainz.de'),
-    )!;
-    assert.deepEqual(internal.payload.to, ['info@computer-planet-mainz.de']);
-    assert.equal(internal.payload.reply_to, 'info@computer-planet-mainz.de');
+    const internal = resend.sent.find(({payload}) => payload.to.includes(CONTACT_ADDRESS))!;
+    assert.deepEqual(internal.payload.to, [CONTACT_ADDRESS]);
+    assert.equal(internal.payload.reply_to, CONTACT_ADDRESS);
     assert.match(internal.payload.text, /Label erstellt und an den Kunden gesendet/);
     assert.equal('attachments' in internal.payload, false);
     assert.equal(
@@ -194,12 +204,12 @@ describe('Online-Reparatur-E-Mails', () => {
     const customer = resend.sent.find(({payload}) => payload.to.includes('erika@example.de'))!;
     assert.deepEqual(customer.payload.to, ['erika@example.de']);
     assert.match(customer.payload.text, /kurzfristig per E-Mail nachgereicht/);
+    assert.match(customer.payload.html!, /wird nachgereicht/);
+    assert.match(customer.payload.html!, /Eingegangen — Label folgt/);
     assert.equal('attachments' in customer.payload, false);
 
-    const internal = resend.sent.find(({payload}) =>
-      payload.to.includes('info@computer-planet-mainz.de'),
-    )!;
-    assert.deepEqual(internal.payload.to, ['info@computer-planet-mainz.de']);
+    const internal = resend.sent.find(({payload}) => payload.to.includes(CONTACT_ADDRESS))!;
+    assert.deepEqual(internal.payload.to, [CONTACT_ADDRESS]);
     assert.match(internal.payload.subject, /AKTION ERFORDERLICH/);
     assert.match(
       internal.payload.text,

@@ -4,11 +4,7 @@ import type {
   SendResendEmailResult,
 } from '../../adapters/resend/email.js';
 import type {OnlineRepairRequest} from '../../models/online-repair-request.js';
-
-// const FROM_ADDRESS = 'noreply@computer-planet-mainz.de';
-const FROM_ADDRESS = 'Computer Planet Mainz e.K. <noreply@send.biteria.de>';
-// const CONTACT_ADDRESS = 'info@computer-planet-mainz.de';
-const CONTACT_ADDRESS = 'halit-saygili@hotmail.de';
+import {renderCustomerLabelEmail} from './email-templates/index.js';
 
 interface OnlineRepairEmailRepository {
   findByOrderNumber(onlineOrderNumber: string): Promise<OnlineRepairRequest | null>;
@@ -35,6 +31,8 @@ export class OnlineRepairEmailService {
     private readonly requests: OnlineRepairEmailRepository,
     private readonly labels: OnlineRepairLabelReader,
     private readonly resend: ResendEmailSender,
+    private readonly fromAddress: string,
+    private readonly contactAddress: string,
   ) {}
 
   public async notify(onlineOrderNumber: string): Promise<void> {
@@ -89,7 +87,7 @@ export class OnlineRepairEmailService {
 
     try {
       const result = await this.resend.send(
-        internalPayload(claimed),
+        internalPayload(claimed, this.fromAddress, this.contactAddress),
         emailIdempotencyKey(claimed, 'internal'),
       );
       await this.requests.completeInternalEmail(claimed._id, result.id);
@@ -100,45 +98,34 @@ export class OnlineRepairEmailService {
   }
 
   private async customerPayload(repairRequest: OnlineRepairRequest): Promise<ResendEmailPayload> {
-    const greeting = `Guten Tag ${repairRequest.contact.firstName} ${repairRequest.contact.lastName},`;
+    const email = renderCustomerLabelEmail({
+      onlineOrderNumber: repairRequest.onlineOrderNumber,
+      firstName: repairRequest.contact.firstName,
+      lastName: repairRequest.contact.lastName,
+      device: {
+        type: repairRequest.device.type,
+        manufacturer: repairRequest.device.manufacturer,
+        ...(repairRequest.device.model ? {model: repairRequest.device.model} : {}),
+      },
+      label:
+        repairRequest.label.status === 'created'
+          ? {status: 'created', shipmentNumber: repairRequest.label.shipmentNumber}
+          : {status: 'manual_required'},
+    });
     const common = {
-      from: FROM_ADDRESS,
+      from: this.fromAddress,
       to: [repairRequest.contact.email],
-      reply_to: CONTACT_ADDRESS,
+      reply_to: this.contactAddress,
+      subject: email.subject,
+      text: email.text,
+      html: email.html,
     };
 
-    if (repairRequest.label.status === 'manual_required') {
-      return {
-        ...common,
-        subject: `Ihr Retourenlabel zum Reparaturauftrag ${repairRequest.onlineOrderNumber}`,
-        text: [
-          greeting,
-          '',
-          `vielen Dank für Ihren Reparaturauftrag ${repairRequest.onlineOrderNumber}.`,
-          'Ihr DHL-Retourenlabel wird kurzfristig per E-Mail nachgereicht.',
-          '',
-          'Bei Rückfragen antworten Sie bitte auf diese E-Mail.',
-          '',
-          'Computer Planet Mainz',
-        ].join('\n'),
-      };
-    }
+    if (repairRequest.label.status === 'manual_required') return common;
 
     const label = await streamToBuffer(this.labels.openDownloadStream(repairRequest.label.fileId));
     return {
       ...common,
-      subject: `Ihr DHL-Retourenlabel zum Reparaturauftrag ${repairRequest.onlineOrderNumber}`,
-      text: [
-        greeting,
-        '',
-        `vielen Dank für Ihren Reparaturauftrag ${repairRequest.onlineOrderNumber}.`,
-        'Ihr DHL-Retourenlabel finden Sie als PDF im Anhang.',
-        `Sendungsnummer: ${repairRequest.label.shipmentNumber}`,
-        '',
-        'Bei Rückfragen antworten Sie bitte auf diese E-Mail.',
-        '',
-        'Computer Planet Mainz',
-      ].join('\n'),
       attachments: [
         {
           filename: `${repairRequest.onlineOrderNumber}.pdf`,
@@ -149,11 +136,15 @@ export class OnlineRepairEmailService {
   }
 }
 
-function internalPayload(repairRequest: OnlineRepairRequest): ResendEmailPayload {
+function internalPayload(
+  repairRequest: OnlineRepairRequest,
+  fromAddress: string,
+  contactAddress: string,
+): ResendEmailPayload {
   const common = {
-    from: FROM_ADDRESS,
-    to: [CONTACT_ADDRESS],
-    reply_to: CONTACT_ADDRESS,
+    from: fromAddress,
+    to: [contactAddress],
+    reply_to: contactAddress,
   };
   const customer = `${repairRequest.contact.firstName} ${repairRequest.contact.lastName}`;
 

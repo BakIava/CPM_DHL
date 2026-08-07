@@ -8,6 +8,10 @@ function readRequired(value: string | undefined, name: string): string {
   return value;
 }
 
+function readWithDefault(value: string | undefined, fallback: string): string {
+  return value?.trim() ? value : fallback;
+}
+
 function readPort(value: string | undefined): number {
   if (!value) return DEFAULT_PORT;
 
@@ -39,7 +43,13 @@ export interface DhlCitConfig {
 
 export interface ResendConfig {
   apiKey: string;
+  fromAddress: string;
+  contactAddress: string;
 }
+
+const DEFAULT_FROM_ADDRESS =
+  'Computer Planet Mainz e.K. <noreply@computer-planet-mainz.de>';
+const DEFAULT_CONTACT_ADDRESS = 'info@computer-planet-mainz.de';
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   return {
@@ -64,5 +74,7 @@ export function loadDhlCitConfig(env: NodeJS.ProcessEnv = process.env): DhlCitCo
 export function loadResendConfig(env: NodeJS.ProcessEnv = process.env): ResendConfig {
   return {
     apiKey: readRequired(env.RESEND_API_KEY, 'RESEND_API_KEY'),
+    fromAddress: readWithDefault(env.RESEND_FROM_ADDRESS, DEFAULT_FROM_ADDRESS),
+    contactAddress: readWithDefault(env.RESEND_CONTACT_ADDRESS, DEFAULT_CONTACT_ADDRESS),
   };
 }
