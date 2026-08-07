@@ -22,8 +22,16 @@ export interface SendResendEmailResult {
 }
 
 export class ResendEmailError extends Error {
-  public constructor(public readonly status: number) {
-    super(`Resend hat den E-Mail-Versand mit HTTP-Status ${status} abgelehnt.`);
+  public constructor(
+    public readonly status: number,
+    public readonly code?: string,
+    detail?: string,
+  ) {
+    super(
+      `Resend hat den E-Mail-Versand mit HTTP-Status ${status} abgelehnt.` +
+        `${code ? ` Code: ${code}.` : ''}` +
+        `${detail ? ` Detail: ${detail}` : ''}`,
+    );
     this.name = 'ResendEmailError';
   }
 }
@@ -49,7 +57,10 @@ export class ResendEmailAdapter {
     });
 
     const responseBody: unknown = await response.json().catch(() => undefined);
-    if (!response.ok) throw new ResendEmailError(response.status);
+    if (!response.ok) {
+      const error = readResendError(responseBody);
+      throw new ResendEmailError(response.status, error.code, error.message);
+    }
     if (!hasEmailId(responseBody)) {
       throw new Error('Resend hat keine gültige E-Mail-ID zurückgegeben.');
     }
@@ -66,4 +77,18 @@ function hasEmailId(value: unknown): value is {id: string} {
     typeof value.id === 'string' &&
     value.id.length > 0
   );
+}
+
+function readResendError(value: unknown): {code?: string; message?: string} {
+  if (typeof value !== 'object' || value === null) return {};
+
+  const candidate = value as Record<string, unknown>;
+  const code =
+    typeof candidate.name === 'string'
+      ? candidate.name
+      : typeof candidate.code === 'string'
+        ? candidate.code
+        : undefined;
+  const message = typeof candidate.message === 'string' ? candidate.message : undefined;
+  return { ...(code ? {code} : {}), ...(message ? {message} : {}) };
 }

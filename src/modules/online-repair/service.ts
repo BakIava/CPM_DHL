@@ -285,8 +285,11 @@ export class OnlineRepairService {
     if (result.labelStatus !== 'processing') {
       try {
         await this.notifications.notify(result.onlineOrderNumber);
-      } catch {
-        console.error('E-Mail-Benachrichtigungen konnten nicht vollständig versendet werden.');
+      } catch (error: unknown) {
+        console.error(
+          'E-Mail-Benachrichtigungen konnten nicht vollständig versendet werden.',
+          error,
+        );
         response.status(502).json({
           error: 'email_delivery_failed',
           onlineOrderNumber: result.onlineOrderNumber,

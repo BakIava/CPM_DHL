@@ -179,7 +179,7 @@ function emailIdempotencyKey(
   repairRequest: OnlineRepairRequest,
   recipient: 'customer' | 'internal',
 ): string {
-  return `online-repair/${repairRequest.onlineOrderNumber}/${recipient}/${repairRequest.label.status}`;
+  return `online-repair/${repairRequest._id.toHexString()}/${recipient}/${repairRequest.label.status}`;
 }
 
 async function streamToBuffer(stream: GridFSBucketReadStream): Promise<Buffer> {

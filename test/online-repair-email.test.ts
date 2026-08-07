@@ -179,7 +179,7 @@ describe('Online-Reparatur-E-Mails', () => {
     ]);
     assert.equal(
       customer.idempotencyKey,
-      'online-repair/ON-26080001/customer/created',
+      'online-repair/64b64c000000000000000001/customer/created',
     );
 
     const internal = resend.sent.find(({payload}) => payload.to.includes(CONTACT_ADDRESS))!;
@@ -189,7 +189,7 @@ describe('Online-Reparatur-E-Mails', () => {
     assert.equal('attachments' in internal.payload, false);
     assert.equal(
       internal.idempotencyKey,
-      'online-repair/ON-26080001/internal/created',
+      'online-repair/64b64c000000000000000001/internal/created',
     );
     assert.equal(requests.request.emailNotification.customer.status, 'sent');
     assert.equal(requests.request.emailNotification.internal.status, 'sent');
