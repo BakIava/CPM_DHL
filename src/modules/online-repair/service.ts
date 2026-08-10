@@ -9,6 +9,7 @@ import type {
   OnlineRepairRequest,
 } from '../../models/online-repair-request.js';
 import type {OnlineRepairFileUpload} from '../../repositories/online-repair-file-repositories.js';
+import {logger} from '../../helpers/logging/logger.js';
 import {
   IdempotencyKeyConflictError,
   type IdempotentCreateResult,
@@ -267,6 +268,7 @@ export class OnlineRepairService {
       });
     } catch (error: unknown) {
       if (error instanceof IdempotencyKeyConflictError) {
+        logger.warn({err: error}, 'Idempotenzkonflikt bei einer Online-Reparaturanfrage.');
         response.status(409).json({
           error: 'idempotency_conflict',
           message: error.message,
@@ -274,7 +276,7 @@ export class OnlineRepairService {
         return;
       }
 
-      console.error('Online-Reparaturworkflow konnte nicht abgeschlossen werden.');
+      logger.error({err: error}, 'Online-Reparaturworkflow konnte nicht abgeschlossen werden.');
       response.status(500).json({
         error: 'internal_error',
         message: 'Der Reparaturauftrag konnte nicht gespeichert werden.',
@@ -282,13 +284,25 @@ export class OnlineRepairService {
       return;
     }
 
+    logger.info(
+      {
+        onlineOrderNumber: result.onlineOrderNumber,
+        labelStatus: result.labelStatus,
+      },
+      'Online-Reparaturworkflow wurde abgeschlossen.',
+    );
+
     if (result.labelStatus !== 'processing') {
       try {
         await this.notifications.notify(result.onlineOrderNumber);
       } catch (error: unknown) {
-        console.error(
+        logger.warn(
+          {
+            err: error,
+            onlineOrderNumber: result.onlineOrderNumber,
+            labelStatus: result.labelStatus,
+          },
           'E-Mail-Benachrichtigungen konnten nicht vollständig versendet werden.',
-          error,
         );
         response.status(502).json({
           error: 'email_delivery_failed',

@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import {createApp} from './app.js';
-import {loadConfig, loadDhlCitConfig, loadResendConfig} from './config/env.js';
+import {loadConfig, loadDhlConfig, loadResendConfig} from './config/env.js';
 import {DhlParcelDeReturnsAdapter} from './adapters/dhl/parcel-de-returns.js';
 import {ResendEmailAdapter} from './adapters/resend/email.js';
 import {
@@ -19,15 +19,20 @@ import {
   OnlineRepairSubmissionWorkflow,
 } from './modules/online-repair/service.js';
 import {OnlineRepairEmailService} from './modules/online-repair/email-service.js';
+import {logger, setLogLevel} from './helpers/logging/logger.js';
 
 async function start(): Promise<void> {
   const config = loadConfig();
-  const dhlConfig = loadDhlCitConfig();
+  setLogLevel(config.logLevel);
+  const dhlConfig = loadDhlConfig();
   const resendConfig = loadResendConfig();
   await connectMongoDb(config.mongodb);
   const database = getMongoDb();
   await ensureOnlineRepairIndexes(database);
-  console.info(`MongoDB-Datenbank ${config.mongodb.databaseName} ist verbunden.`);
+  logger.info(
+    {database: config.mongodb.databaseName},
+    'MongoDB-Datenbank ist verbunden.',
+  );
 
   const requests = new OnlineRepairRequestRepository(database);
   const photos = new OnlineRepairPhotoRepository(database);
@@ -56,7 +61,7 @@ async function start(): Promise<void> {
     },
   });
   const server = app.listen(config.port, () => {
-    console.info(`CPM DHL Backend läuft auf Port ${config.port}.`);
+    logger.info({port: config.port}, 'CPM DHL Backend läuft.');
   });
   let isShuttingDown = false;
 
@@ -64,7 +69,10 @@ async function start(): Promise<void> {
     if (isShuttingDown) return;
     isShuttingDown = true;
 
-    console.info(`${signal} empfangen. Server und MongoDB werden beendet.`);
+    logger.info(
+      {signal},
+      'Shutdown-Signal empfangen. Server und MongoDB werden beendet.',
+    );
     let shutdownFailed = false;
 
     try {
@@ -76,14 +84,17 @@ async function start(): Promise<void> {
       });
     } catch (error: unknown) {
       shutdownFailed = true;
-      console.error('Server konnte nicht sauber beendet werden.', error);
+      logger.error({err: error}, 'Server konnte nicht sauber beendet werden.');
     }
 
     try {
       await disconnectMongoDb();
     } catch (error: unknown) {
       shutdownFailed = true;
-      console.error('MongoDB-Verbindung konnte nicht sauber beendet werden.', error);
+      logger.error(
+        {err: error},
+        'MongoDB-Verbindung konnte nicht sauber beendet werden.',
+      );
     }
 
     if (shutdownFailed) {
@@ -96,9 +107,12 @@ async function start(): Promise<void> {
 }
 
 start().catch(async (error: unknown) => {
-  console.error('CPM DHL Backend konnte nicht gestartet werden.', error);
+  logger.error({err: error}, 'CPM DHL Backend konnte nicht gestartet werden.');
   await disconnectMongoDb().catch((disconnectError: unknown) => {
-    console.error('MongoDB-Verbindung konnte nicht sauber beendet werden.', disconnectError);
+    logger.error(
+      {err: disconnectError},
+      'MongoDB-Verbindung konnte nicht sauber beendet werden.',
+    );
   });
   process.exitCode = 1;
 });

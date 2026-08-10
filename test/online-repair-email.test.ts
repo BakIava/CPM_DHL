@@ -229,7 +229,14 @@ describe('Online-Reparatur-E-Mails', () => {
         headers: {'Content-Type': 'application/json'},
       });
     }) as typeof fetch;
-    const adapter = new ResendEmailAdapter({apiKey: 'test-resend-key'}, fetcher);
+    const adapter = new ResendEmailAdapter(
+      {
+        apiKey: 'test-resend-key',
+        fromAddress: 'noreply@computer-planet-mainz.de',
+        contactAddress: 'info@computer-planet-mainz.de',
+      },
+      fetcher,
+    );
     const payload: ResendEmailPayload = {
       from: 'noreply@computer-planet-mainz.de',
       to: ['erika@example.de'],

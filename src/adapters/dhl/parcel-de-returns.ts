@@ -1,13 +1,24 @@
 import {Readable} from 'node:stream';
 import type {ObjectId} from 'mongodb';
-import type {DhlCitConfig} from '../../config/env.js';
+import type {DhlConfig, DhlEnvironment} from '../../config/env.js';
 import type {OnlineRepairFileUpload} from '../../repositories/online-repair-file-repositories.js';
 
-const AUTH_TOKEN_URL =
-  'https://api-sandbox.dhl.com/parcel/de/account/auth/ropc/v1/token';
-const RETURNS_ORDER_URL =
-  'https://api-sandbox.dhl.com/parcel/de/shipping/returns/v1/orders?labelType=SHIPMENT_LABEL';
-const RECEIVER_ID = 'deu';
+const DHL_ENDPOINTS: Record<
+  DhlEnvironment,
+  {authTokenUrl: string; returnsOrderUrl: string}
+> = {
+  cit: {
+    authTokenUrl:
+      'https://api-sandbox.dhl.com/parcel/de/account/auth/ropc/v1/token',
+    returnsOrderUrl:
+      'https://api-sandbox.dhl.com/parcel/de/shipping/returns/v1/orders?labelType=SHIPMENT_LABEL',
+  },
+  production: {
+    authTokenUrl: 'https://api-eu.dhl.com/parcel/de/account/auth/ropc/v1/token',
+    returnsOrderUrl:
+      'https://api-eu.dhl.com/parcel/de/shipping/returns/v1/orders?labelType=SHIPMENT_LABEL',
+  },
+};
 const REQUEST_TIMEOUT_MS = 15_000;
 const ONLINE_ORDER_NUMBER_PATTERN = /^ON-\d{8}$/;
 const GERMAN_POSTAL_CODE_PATTERN = /^\d{5}$/;
@@ -62,7 +73,7 @@ export class DhlParcelDeReturnsError extends Error {
 
 export class DhlParcelDeReturnsAdapter {
   public constructor(
-    private readonly config: DhlCitConfig,
+    private readonly config: DhlConfig,
     private readonly labels: ParcelDeReturnsLabelStorage,
     private readonly fetchFn: typeof fetch = globalThis.fetch,
   ) {}
@@ -103,19 +114,22 @@ export class DhlParcelDeReturnsAdapter {
       password: this.config.password,
     });
 
-    const response = await this.fetchFn(AUTH_TOKEN_URL, {
-      method: 'POST',
-      headers: {
-        accept: 'application/json',
-        'content-type': 'application/x-www-form-urlencoded',
+    const response = await this.fetchFn(
+      DHL_ENDPOINTS[this.config.environment].authTokenUrl,
+      {
+        method: 'POST',
+        headers: {
+          accept: 'application/json',
+          'content-type': 'application/x-www-form-urlencoded',
+        },
+        body,
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       },
-      body,
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    });
+    );
 
     if (!response.ok) {
       throw new DhlParcelDeReturnsError(
-        'DHL-CIT-Authentifizierung ist fehlgeschlagen.',
+        'DHL-Authentifizierung ist fehlgeschlagen.',
         response.status,
       );
     }
@@ -130,7 +144,7 @@ export class DhlParcelDeReturnsAdapter {
   ): Promise<DhlReturnsResponse> {
     const shipper = input.shipper;
     const requestBody: Record<string, unknown> = {
-      receiverId: RECEIVER_ID,
+      receiverId: this.config.receiverId,
       customerReference: input.onlineOrderNumber,
       shipmentReference: input.onlineOrderNumber,
       shipper: {
@@ -145,20 +159,23 @@ export class DhlParcelDeReturnsAdapter {
       },
     };
 
-    const response = await this.fetchFn(RETURNS_ORDER_URL, {
-      method: 'POST',
-      headers: {
-        accept: 'application/json',
-        authorization: `Bearer ${accessToken}`,
-        'content-type': 'application/json',
+    const response = await this.fetchFn(
+      DHL_ENDPOINTS[this.config.environment].returnsOrderUrl,
+      {
+        method: 'POST',
+        headers: {
+          accept: 'application/json',
+          authorization: `Bearer ${accessToken}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify(requestBody),
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       },
-      body: JSON.stringify(requestBody),
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    });
+    );
 
     if (!response.ok) {
       throw new DhlParcelDeReturnsError(
-        'DHL-CIT-Retourenlabel konnte nicht erstellt werden.',
+        'DHL-Retourenlabel konnte nicht erstellt werden.',
         response.status,
       );
     }

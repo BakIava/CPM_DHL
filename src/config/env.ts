@@ -1,5 +1,7 @@
 const DEFAULT_PORT = 3002;
 
+export type LogLevel = 'info' | 'warn' | 'error';
+
 function readRequired(value: string | undefined, name: string): string {
   if (!value?.trim()) {
     throw new Error(`${name} muss gesetzt sein.`);
@@ -23,8 +25,18 @@ function readPort(value: string | undefined): number {
   return port;
 }
 
+function readLogLevel(value: string | undefined): LogLevel {
+  if (!value?.trim()) return 'info';
+
+  const level = value.trim().toLowerCase();
+  if (level === 'info' || level === 'warn' || level === 'error') return level;
+
+  throw new Error('LOG_LEVEL muss info, warn oder error sein.');
+}
+
 export interface AppConfig {
   port: number;
+  logLevel: LogLevel;
   mongodb: MongoDbConfig;
   shopApiKey: string;
 }
@@ -34,11 +46,15 @@ export interface MongoDbConfig {
   databaseName: string;
 }
 
-export interface DhlCitConfig {
+export type DhlEnvironment = 'cit' | 'production';
+
+export interface DhlConfig {
+  environment: DhlEnvironment;
   apiKey: string;
   apiSecret: string;
   username: string;
   password: string;
+  receiverId: string;
 }
 
 export interface ResendConfig {
@@ -54,6 +70,7 @@ const DEFAULT_CONTACT_ADDRESS = 'info@computer-planet-mainz.de';
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   return {
     port: readPort(env.PORT),
+    logLevel: readLogLevel(env.LOG_LEVEL),
     mongodb: {
       url: readRequired(env.MongoUrl, 'MongoUrl'),
       databaseName: readRequired(env.MongoDatabaseName, 'MongoDatabaseName'),
@@ -62,13 +79,36 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   };
 }
 
-export function loadDhlCitConfig(env: NodeJS.ProcessEnv = process.env): DhlCitConfig {
+export function loadDhlConfig(env: NodeJS.ProcessEnv = process.env): DhlConfig {
+  const environment = readDhlEnvironment(env.DHL_ENVIRONMENT);
+  const credentialPrefix = environment === 'production' ? 'DHL_PROD' : 'DHL_CIT';
+
   return {
-    apiKey: readRequired(env.DHL_CIT_API_KEY, 'DHL_CIT_API_KEY'),
-    apiSecret: readRequired(env.DHL_CIT_API_SECRET, 'DHL_CIT_API_SECRET'),
-    username: readRequired(env.DHL_CIT_USERNAME, 'DHL_CIT_USERNAME'),
-    password: readRequired(env.DHL_CIT_PASSWORD, 'DHL_CIT_PASSWORD'),
+    environment,
+    apiKey: readRequired(env[`${credentialPrefix}_API_KEY`], `${credentialPrefix}_API_KEY`),
+    apiSecret: readRequired(
+      env[`${credentialPrefix}_API_SECRET`],
+      `${credentialPrefix}_API_SECRET`,
+    ),
+    username: readRequired(
+      env[`${credentialPrefix}_USERNAME`],
+      `${credentialPrefix}_USERNAME`,
+    ),
+    password: readRequired(
+      env[`${credentialPrefix}_PASSWORD`],
+      `${credentialPrefix}_PASSWORD`,
+    ),
+    receiverId: readRequired(env.DHL_RECEIVER_ID, 'DHL_RECEIVER_ID'),
   };
+}
+
+function readDhlEnvironment(value: string | undefined): DhlEnvironment {
+  if (!value?.trim()) return 'cit';
+
+  const normalized = value.trim().toLowerCase();
+  if (normalized === 'cit' || normalized === 'production') return normalized;
+
+  throw new Error('DHL_ENVIRONMENT muss cit oder production sein.');
 }
 
 export function loadResendConfig(env: NodeJS.ProcessEnv = process.env): ResendConfig {
